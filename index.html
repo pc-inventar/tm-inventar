@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#00754a">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<title>TM Inventar</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <div><h1>TM Inventar</h1>
+    <a class="quiet" href="katalog/">Katalog</a></div>
+  <div id="status">–</div>
+</header>
+<section id="filebar">
+  <button id="btnLoad">📂 xlsx laden</button>
+  <button id="btnGraph" hidden>☁️ OneDrive laden</button>
+  <button id="btnSave" class="primary">💾 Speichern</button>
+  <input type="file" id="file" accept=".xlsx" hidden>
+</section>
+<section id="modes"></section>
+<section id="cam">
+  <video id="video" playsinline muted></video>
+  <div id="reticle"></div>
+  <button id="btnCam" class="primary">📷 Scannen starten</button>
+</section>
+<section id="manual">
+  <input id="nr" inputmode="text" autocomplete="off" placeholder="Artikelnummer, EAN oder Code eintippen">
+  <button id="btnNr">OK</button>
+</section>
+<section id="result" hidden>
+  <img id="rimg" alt="">
+  <div class="rtxt"><div id="rname"></div><div id="rsub"></div><div id="rcnt"></div></div>
+  <button id="btnUndo">↩︎ Rückgängig</button>
+</section>
+<section id="listbar">
+  <input id="q" type="search" placeholder="Bestand durchsuchen…">
+  <div id="sum"></div>
+</section>
+<section id="list"></section>
+<div id="assign" hidden><div class="dlg">
+  <h2>Code zuordnen</h2>
+  <div>Gescannt: <b id="acode"></b></div>
+  <p id="ahint"></p>
+  <input id="aq" type="search" placeholder="Artikel suchen (Name oder Nummer)…">
+  <div id="alist"></div>
+  <button id="acancel">Abbrechen</button>
+</div></div>
+<div id="toast" hidden></div>
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/zxing-reader.iife.js"></script>
+<script src="vendor/msal-browser.min.js"></script>
+<script src="config.js"></script>
+<script src="inventory-core.js"></script>
+<script src="xlsx-inventar.js"></script>
+<script src="graph.js"></script>
+<script src="app.js"></script>
+</body></html>

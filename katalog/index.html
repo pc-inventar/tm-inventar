@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00754a">
+<meta name="description" content="Öffentlicher Thermomix-Produktkatalog – Artikelnummer, Name, Preise, Angebote und Verfügbarkeit.">
+<title>Thermomix Katalog</title>
+<link rel="stylesheet" href="katalog.css">
+<link rel="icon" href="../icon-192.png">
+</head>
+<body>
+<header>
+  <div class="sticky">
+  <div class="bar">
+    <div>
+      <h1>Thermomix Katalog</h1>
+      <p class="sub" id="stand">Öffentlicher Produktkatalog</p>
+    </div>
+    <a class="quiet" href="../">Zur Scan-App</a>
+  </div>
+  <div class="tools-search">
+    <input id="q" type="search" placeholder="Name oder Artikelnummer suchen…" enterkeyhint="search" autocomplete="off">
+  </div>
+  </div>
+  <div class="tools">
+    <div class="filters">
+      <label>Kategorie
+        <select id="kat"><option value="">Alle</option></select>
+      </label>
+      <label>Passend für
+        <select id="typ">
+          <option value="">Alle</option>
+          <option>TM7</option><option>TM6</option><option>TM5</option><option>TM31</option><option>TM21</option><option>Sensor</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="angebot"> Nur im Angebot</label>
+    </div>
+    <div class="row2">
+      <label>Sortierung
+        <select id="sort">
+          <option value="name">Name</option>
+          <option value="nr">Artikelnummer</option>
+          <option value="preis">Preis</option>
+        </select>
+      </label>
+      <button type="button" id="dir" aria-label="Sortierung umkehren">A–Z</button>
+      <div class="views" role="group" aria-label="Ansicht">
+        <button type="button" id="vKarten" class="on">Karten</button>
+        <button type="button" id="vListe">Liste</button>
+      </div>
+    </div>
+    <div id="count"></div>
+  </div>
+</header>
+<main id="main" class="karten" aria-live="polite"></main>
+<p id="empty" hidden>Keine Artikel gefunden.</p>
+<footer>
+  <p>Nur öffentliche Katalogdaten, kein Bestand. Preise und Verfügbarkeit ohne Gewähr, Stand siehe oben. Links führen zum öffentlichen Vorwerk-Shop. Keine Verbindung zu Vorwerk; Marken gehören ihren Inhabern.</p>
+</footer>
+<script src="katalog.js"></script>
+</body>
+</html>
