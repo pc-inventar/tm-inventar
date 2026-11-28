@@ -33,3 +33,8 @@ header a.quiet:hover{text-decoration:underline}
 #alist{margin:8px 0;display:flex;flex-direction:column;gap:6px}
 button.pick{display:flex;gap:8px;align-items:center;text-align:left;padding:6px}button.pick img{width:44px;height:44px;object-fit:contain}
 #acancel{width:100%}
+
+#lagerbar{display:flex;align-items:center;gap:8px}
+#lagerbar label,#rlagerwrap{font-size:13px;color:#444;display:flex;align-items:center;gap:8px;margin-top:6px}
+#lagerbar select,#rlagerwrap select,.row select.lager{flex:1;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.row select.lager{flex:0 0 92px;margin-top:0;padding:4px 6px;font-size:13px}

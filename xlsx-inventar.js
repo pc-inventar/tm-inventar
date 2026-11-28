@@ -1,13 +1,13 @@
 /* Liest/schreibt das Blatt "Inventar" in "TM catalog.xlsx" per ZIP-/XML-Eingriff (JSZip), ohne den Rest
    der Datei (Katalog, Fotos, Tabellen) anzufassen. Nur die Eingabespalten Artikelnummer, Code, In Gebrauch, OVP,
-   zuletzt geändert werden geschrieben; Formelspalten werden aus der Vorlagenzeile (Zeile 4) kopiert und
+   zuletzt geändert, Lager werden geschrieben; Formelspalten werden aus der Vorlagenzeile (Zeile 4) kopiert und
    von Excel beim Öffnen neu berechnet (fullCalcOnLoad). Läuft im Browser und in Node (DOMParser übergeben). */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.XlsxInventar = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const SHEET = "Inventar", FIRST = 4, COLS = "ABCDEFGHIJK";
-  const COL = { nr: "A", code: "B", gebrauch: "G", ovp: "H", geaendert: "K" };
+  const SHEET = "Inventar", FIRST = 4, COLS = "ABCDEFGHIJKL";
+  const COL = { nr: "A", code: "B", gebrauch: "G", ovp: "H", geaendert: "K", lager: "L" };
   const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
   function parse(DP, s) { return new DP().parseFromString(s, "application/xml"); }
@@ -74,7 +74,7 @@
       const g = {}; for (const c of kids(row, "c")) g[colOf(c.getAttribute("r"))] = cellValue(c, ss);
       const nr = g[COL.nr] == null ? "" : String(g[COL.nr]).trim();
       if (!nr && g[COL.gebrauch] == null && g[COL.ovp] == null) continue;
-      out.push({ nr, code: g[COL.code] == null ? "" : String(g[COL.code]).trim(), gebrauch: g[COL.gebrauch] ?? 0, ovp: g[COL.ovp] ?? 0, geaendert: g[COL.geaendert] ?? null });
+      out.push({ nr, code: g[COL.code] == null ? "" : String(g[COL.code]).trim(), gebrauch: g[COL.gebrauch] ?? 0, ovp: g[COL.ovp] ?? 0, geaendert: g[COL.geaendert] ?? null, lager: g[COL.lager] == null ? "" : String(g[COL.lager]).trim() });
     }
     return out;
   }
@@ -104,7 +104,7 @@
     if (!tmpl) throw new Error("Vorlagenzeile 4 fehlt");
     const tmplClone = tmpl.cloneNode(true);
     for (const r of rows) if (parseInt(r.getAttribute("r"), 10) >= FIRST) sd.removeChild(r);
-    const list = items.length ? items : [{ nr: "", code: "", gebrauch: null, ovp: null, geaendert: null }];
+    const list = items.length ? items : [{ nr: "", code: "", gebrauch: null, ovp: null, geaendert: null, lager: "" }];
     list.forEach((it, i) => {
       const r = FIRST + i, row = tmplClone.cloneNode(true);
       row.setAttribute("r", String(r));
@@ -122,11 +122,22 @@
       setNumber(have[COL.gebrauch], it.gebrauch);
       setNumber(have[COL.ovp], it.ovp);
       setNumber(have[COL.geaendert], it.geaendert);
+      setText(have[COL.lager], it.lager || "");
       sd.appendChild(row);
     });
-    const last = FIRST + list.length - 1;
+    const last = FIRST + list.length - 1, lastCol = COLS[COLS.length - 1];
     const dim = doc.getElementsByTagName("dimension")[0];
-    if (dim) dim.setAttribute("ref", dim.getAttribute("ref").replace(/:([A-Z]+)\d+$/, ":$1" + last));
+    if (dim) dim.setAttribute("ref", (dim.getAttribute("ref") || "A1").replace(/:[A-Z]+\d+$/, ":" + lastCol + last));
+    // Überschrift "Lager" in Zeile 3 nachziehen, falls die geladene Datei die Spalte noch nicht hatte
+    const hdr = kids(sd, "row").find(r => parseInt(r.getAttribute("r"), 10) === FIRST - 1);
+    if (hdr) {
+      const cells = {}; for (const c of kids(hdr, "c")) cells[colOf(c.getAttribute("r"))] = c;
+      if (!cells[COL.lager]) {
+        const c = doc.createElementNS(hdr.namespaceURI, "c"); c.setAttribute("r", COL.lager + (FIRST - 1));
+        hdr.appendChild(c); cells[COL.lager] = c;
+      }
+      if (!cellValue(cells[COL.lager], [])) setText(cells[COL.lager], "Lager");
+    }
     // Summenzeile (Zeile 2): Cache entfernen
     for (const row of kids(sd, "row")) if (parseInt(row.getAttribute("r"), 10) < FIRST)
       for (const c of kids(row, "c")) if (kids(c, "f").length) for (const v of kids(c, "v")) c.removeChild(v);
@@ -135,8 +146,21 @@
       const td = parse(DP, await zip.file(tablePath).async("string"));
       const t = td.documentElement;
       const fix = ref => ref.replace(/(\d+)$/, String(last));
-      t.setAttribute("ref", fix(t.getAttribute("ref")));
-      const af = t.getElementsByTagName("autoFilter")[0]; if (af) af.setAttribute("ref", fix(af.getAttribute("ref")));
+      const grow = ref => (ref || "").replace(/:[A-Z]+\d+$/, ":" + lastCol + last);
+      t.setAttribute("ref", grow(t.getAttribute("ref")));
+      const af = t.getElementsByTagName("autoFilter")[0]; if (af) af.setAttribute("ref", grow(af.getAttribute("ref")));
+      const tcs = t.getElementsByTagName("tableColumns")[0];
+      if (tcs) {
+        const cols = kids(tcs, "tableColumn");
+        if (!cols.some(c => c.getAttribute("name") === "Lager")) {
+          const tc = tcs.ownerDocument.createElementNS(tcs.namespaceURI, "tableColumn");
+          const ids = cols.map(c => parseInt(c.getAttribute("id"), 10) || 0);
+          tc.setAttribute("id", String(Math.max(0, ...ids) + 1));
+          tc.setAttribute("name", "Lager");
+          tcs.appendChild(tc);
+          tcs.setAttribute("count", String(cols.length + 1));
+        }
+      }
       zip.file(tablePath, ser(XS, td));
     }
     const wbPath = "xl/workbook.xml";
@@ -164,6 +188,23 @@
     }
     return out;
   }
+  /** Blatt "Lager" (Code, Beschreibung) – nur aus der geladenen Datei, nicht aus catalog.json */
+  async function readLager(JSZip, bytes, DP) {
+    const zip = await JSZip.loadAsync(bytes);
+    let loc; try { loc = await locate(zip, DP, "Lager"); } catch (e) { return []; }
+    const ss = await sharedStrings(zip, DP);
+    const doc = parse(DP, await zip.file(loc.sheetPath).async("string"));
+    let hdr = null; const out = [];
+    for (const row of Array.from(doc.getElementsByTagName("row"))) {
+      const g = {}; for (const c of kids(row, "c")) g[colOf(c.getAttribute("r"))] = cellValue(c, ss);
+      if (!hdr) { hdr = {}; for (const [col, v] of Object.entries(g)) if (v != null) hdr[String(v)] = col; continue; }
+      const code = hdr["Code"] ? g[hdr["Code"]] : null;
+      if (code == null || String(code).trim() === "") continue;
+      const besch = hdr["Beschreibung"] ? g[hdr["Beschreibung"]] : null;
+      out.push({ code: String(code).trim(), beschreibung: besch == null ? "" : String(besch) });
+    }
+    return out;
+  }
   const toSerial = d => 25569 + (d.getTime() - d.getTimezoneOffset() * 60000) / 86400000;
-  return { read, write, readKatalog, toSerial, SHEET, FIRST };
+  return { read, write, readKatalog, readLager, toSerial, SHEET, FIRST };
 });

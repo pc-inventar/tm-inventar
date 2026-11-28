@@ -37,15 +37,20 @@
     return null;
   }
 
-  /** Wendet Aktion an. Gibt {ok, items, msg}. Bestand wird nie negativ. action "code" ordnet op.code zu. */
-  function apply(items, nr, action, serial, code) {
+  /** Wendet Aktion an. Gibt {ok, items, msg}. Bestand wird nie negativ. action "code" ordnet extra als Code zu, action "lager" setzt extra als Lager. */
+  function apply(items, nr, action, serial, extra) {
     nr = normNr(nr);
     if (!nr) return { ok: false, items, msg: "Ungültige Eingabe" };
     const next = items.map(x => ({ ...x }));
     let it = next.find(x => x.nr === nr);
-    if (!it) { it = { nr, code: "", gebrauch: 0, ovp: 0, geaendert: null }; next.push(it); }
+    if (!it) { it = { nr, code: "", lager: "", gebrauch: 0, ovp: 0, geaendert: null }; next.push(it); }
+    if (action === "lager") {
+      const loc = extra == null ? "" : String(extra).trim();
+      it.lager = loc; it.geaendert = serial;
+      return { ok: true, items: next, msg: loc ? "Lager " + loc : "Lager geleert" };
+    }
     if (action === "code") {
-      const c = normNr(code); if (!c) return { ok: false, items, msg: "Kein Code" };
+      const c = normNr(extra); if (!c) return { ok: false, items, msg: "Kein Code" };
       for (const o of next) if (o !== it && codesOf(o).some(x => key(x) === key(c))) o.code = codesOf(o).filter(x => key(x) !== key(c)).join(";");
       if (!codesOf(it).some(x => key(x) === key(c))) it.code = codesOf(it).concat([c]).join(";");
       it.geaendert = serial;
@@ -60,7 +65,7 @@
   /** Spielt gespeicherte Aktionen [{nr, action, t, code?}] auf einen Bestand ab. */
   function replay(items, ops) {
     let cur = items.map(x => ({ ...x })), skipped = [];
-    for (const o of ops) { const r = apply(cur, o.nr, o.action, o.t, o.code); if (r.ok) cur = r.items; else skipped.push({ ...o, msg: r.msg }); }
+    for (const o of ops) { const r = apply(cur, o.nr, o.action, o.t, o.action === "lager" ? o.lager : o.code); if (r.ok) cur = r.items; else skipped.push({ ...o, msg: r.msg }); }
     return { items: cur, skipped };
   }
   const menge = it => (it.gebrauch || 0) + (it.ovp || 0);

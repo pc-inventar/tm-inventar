@@ -1,4 +1,4 @@
-const V = "tminv-v1";
+const V = "tminv-v2";
 const FILES = ["./", "index.html", "app.js", "style.css", "config.js", "graph.js", "xlsx-inventar.js", "inventory-core.js", "catalog.json",
   "manifest.webmanifest", "icon-192.png", "icon-512.png", "vendor/jszip.min.js", "vendor/zxing-reader.iife.js", "vendor/zxing_reader.wasm", "vendor/msal-browser.min.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

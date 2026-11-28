@@ -2,8 +2,8 @@
   const $ = id => document.getElementById(id);
   const C = InvCore, X = XlsxInventar, LS = "tminv";
   const store = JSON.parse(localStorage.getItem(LS) || "null") || { base: [], ops: [], mode: "ovp+", kat: {} };
-  store.kat = store.kat || {};
-  let pub = {}, catalog = {}, fileBytes = null, view = [], lastScan = { code: "", t: 0 }, pending = null;
+  store.kat = store.kat || {}; store.lagerDef = store.lagerDef || "";
+  let pub = {}, catalog = {}, fileBytes = null, view = [], lastScan = { code: "", t: 0 }, pending = null, places = [];
   const persist = () => localStorage.setItem(LS, JSON.stringify(store));
   const fmt = n => (n || 0).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
   /* Katalog = öffentliche catalog.json + Blatt "Katalog" der geladenen Datei (private Zeilen, EAN; bleibt nur auf dem Gerät) */
@@ -24,32 +24,58 @@
   function render() {
     recompute(); persist();
     $("status").textContent = (store.ops.length ? store.ops.length + " ungespeicherte Änderung(en)" : "alles gespeichert") + (GraphFile.signedIn() ? " · OneDrive ✓" : "");
+    syncLagerBar();
     $("modes").innerHTML = "";
     for (const [k, a] of Object.entries(C.ACTIONS)) {
       const b = document.createElement("button"); b.textContent = a.label; b.className = k === store.mode ? "on" : "";
       b.onclick = () => { store.mode = k; render(); }; $("modes").appendChild(b);
     }
     const q = $("q").value.trim().toLowerCase();
-    const rows = view.filter(it => !q || it.nr.toLowerCase().includes(q) || info(it.nr).name.toLowerCase().includes(q) || (it.code || "").toLowerCase().includes(q))
+    const rows = view.filter(it => !q || it.nr.toLowerCase().includes(q) || info(it.nr).name.toLowerCase().includes(q) || (it.code || "").toLowerCase().includes(q) || (it.lager || "").toLowerCase().includes(q))
                      .sort((a, b) => (C.menge(b) > 0) - (C.menge(a) > 0) || info(a.nr).name.localeCompare(info(b.nr).name, "de"));
     let qty = 0, val = 0, n = 0; for (const it of view) { qty += C.menge(it); val += C.menge(it) * info(it.nr).price; if (C.menge(it)) n++; }
     $("sum").textContent = `Gesamtmenge ${qty} · Gesamtwert ${fmt(val)} · ${n} von ${view.length} Artikeln vorhanden`;
     const list = $("list"); list.innerHTML = "";
     for (const it of rows) {
       const i = info(it.nr), d = document.createElement("div"); d.className = "row";
-      d.innerHTML = `<img src="${esc(i.img)}" alt="" loading="lazy"><div class="t"><b>${esc(i.name)}</b>${esc(it.nr)}${it.code ? " · Code " + esc(it.code) : ""} · ${fmt(i.price)} · Menge ${C.menge(it)}</div>` +
+      d.innerHTML = `<img src="${esc(i.img)}" alt="" loading="lazy"><div class="t"><b>${esc(i.name)}</b>${esc(it.nr)}${it.code ? " · Code " + esc(it.code) : ""}${it.lager ? " · " + esc(it.lager) : ""} · ${fmt(i.price)} · Menge ${C.menge(it)}</div>` +
+        (places.length ? `<select class="lager" data-nr="${esc(it.nr)}" aria-label="Lager">${optionsHtml(it.lager || "", "–")}</select>` : "") +
         stepper("In Gebrauch", it.gebrauch, "gebrauch") + stepper("OVP", it.ovp, "ovp");
       d.querySelectorAll("button").forEach(b => b.onclick = () => act(it.nr, b.dataset.a));
+      const ls = d.querySelector("select.lager"); if (ls) ls.onchange = () => setLager(it.nr, ls.value);
       list.appendChild(d);
     }
   }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const stepper = (lbl, v, f) => `<div class="step">${lbl}<div><button data-a="${f}-">−</button>${v || 0}<button data-a="${f}+">+</button></div></div>`;
 
+  function optionsHtml(selected, emptyLabel) {
+    return `<option value="">${esc(emptyLabel)}</option>` + places.map(p =>
+      `<option value="${esc(p.code)}"${p.code === selected ? " selected" : ""}>${esc(p.beschreibung ? p.code + " – " + p.beschreibung : p.code)}</option>`
+    ).join("");
+  }
+  function syncLagerBar() {
+    $("lagerbar").hidden = places.length === 0;
+    if (places.length) $("lagerDef").innerHTML = optionsHtml(store.lagerDef || "", "nicht ändern");
+  }
+  function setLager(nr, loc) {
+    const cur = (view.find(x => x.nr === nr) || {}).lager || "";
+    if (cur === (loc || "")) return;
+    const t = X.toSerial(new Date());
+    const r = C.apply(view, nr, "lager", t, loc);
+    if (!r.ok) return toast(r.msg, true);
+    store.ops.push({ nr, action: "lager", lager: loc || "", t });
+    render(); showResult(nr, r.msg);
+  }
   function act(nr, action, how) {
-    const r = C.apply(view, nr, action, X.toSerial(new Date()));
+    const t = X.toSerial(new Date());
+    const r = C.apply(view, nr, action, t);
     if (!r.ok) { toast(`${nr}: ${r.msg}`, true); beep(false); return false; }
-    store.ops.push({ nr, action, t: X.toSerial(new Date()) });
+    store.ops.push({ nr, action, t });
+    if (how && store.lagerDef && ((view.find(x => x.nr === nr) || {}).lager || "") !== store.lagerDef) {
+      const lr = C.apply(r.items, nr, "lager", t, store.lagerDef);
+      if (lr.ok) store.ops.push({ nr, action: "lager", lager: store.lagerDef, t });
+    }
     render(); showResult(nr, C.ACTIONS[action].label + (how ? " · erkannt über " + how : "")); beep(true);
     return true;
   }
@@ -61,10 +87,15 @@
     openAssign(code, fmtName); beep(false); return true;
   }
   function showResult(nr, label) {
-    const i = info(nr), it = view.find(x => x.nr === nr) || { gebrauch: 0, ovp: 0 };
+    const i = info(nr), it = view.find(x => x.nr === nr) || { gebrauch: 0, ovp: 0, lager: "" };
     $("result").hidden = false; $("rimg").src = i.img || "";
     $("rname").textContent = i.name; $("rsub").textContent = `${nr} · ${fmt(i.price)} · ${label}`;
-    $("rcnt").textContent = `In Gebrauch ${it.gebrauch || 0} · OVP ${it.ovp || 0} · Menge ${C.menge(it)}`;
+    $("rcnt").textContent = `In Gebrauch ${it.gebrauch || 0} · OVP ${it.ovp || 0} · Menge ${C.menge(it)}` + (it.lager ? ` · Lager ${it.lager}` : "");
+    $("rlagerwrap").hidden = places.length === 0;
+    if (places.length) {
+      $("rlager").innerHTML = optionsHtml(it.lager || "", "–");
+      $("rlager").onchange = () => setLager(nr, $("rlager").value);
+    }
   }
   // ---------- Code manuell zuordnen ----------
   function openAssign(code, fmtName) {
@@ -98,9 +129,14 @@
 
   $("btnUndo").onclick = () => {
     const o = store.ops.pop(); if (!o) return;
-    if (o.action !== "code" && store.ops.length && store.ops[store.ops.length - 1].action === "code" && store.ops[store.ops.length - 1].nr === o.nr && o.t - store.ops[store.ops.length - 1].t < 1 / 86400 * 2) store.ops.pop();
-    render(); $("result").hidden = true; toast("Rückgängig: " + o.nr + " " + (o.action === "code" ? "Code-Zuordnung" : C.ACTIONS[o.action].label));
+    const close = (a, b) => a && b && a.nr === b.nr && Math.abs((a.t || 0) - (b.t || 0)) < 2 / 86400;
+    let prev = store.ops[store.ops.length - 1];
+    if (o.action === "lager" && close(o, prev) && prev.action !== "lager") { store.ops.pop(); prev = store.ops[store.ops.length - 1]; }
+    if (o.action !== "code" && prev && prev.action === "code" && close(o, prev)) store.ops.pop();
+    const label = o.action === "code" ? "Code-Zuordnung" : o.action === "lager" ? "Lager" : (C.ACTIONS[o.action] || {}).label;
+    render(); $("result").hidden = true; toast("Rückgängig: " + o.nr + " " + (label || o.action));
   };
+  $("lagerDef").onchange = () => { store.lagerDef = $("lagerDef").value; persist(); };
   $("btnNr").onclick = () => { if (handleCode($("nr").value, "Eingabe")) $("nr").value = ""; };
   $("nr").addEventListener("keydown", e => { if (e.key === "Enter") $("btnNr").click(); });
   $("q").oninput = render;
@@ -109,6 +145,7 @@
   async function loadBytes(bytes) {
     store.base = await X.read(JSZip, bytes, DOMParser);
     store.kat = await X.readKatalog(JSZip, bytes, DOMParser); mergeCatalog();
+    places = await X.readLager(JSZip, bytes, DOMParser);
   }
   $("btnLoad").onclick = () => $("file").click();
   $("file").onchange = async e => {
@@ -196,7 +233,7 @@
     } catch (e) { console.warn(e); }
     timer = setTimeout(loop, 120);
   }
-  window.__tminv = { act, handleCode, store, get view() { return view; }, get catalog() { return catalog; }, decodeFrame };   // für Tests
+  window.__tminv = { act, handleCode, setLager, store, get view() { return view; }, get catalog() { return catalog; }, get places() { return places; }, decodeFrame };   // für Tests
 
   // ---------- Start ----------
   (async function () {

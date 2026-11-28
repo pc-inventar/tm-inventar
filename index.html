@@ -16,6 +16,11 @@
   <button id="btnSave" class="primary">💾 Speichern</button>
   <input type="file" id="file" accept=".xlsx" hidden>
 </section>
+<section id="lagerbar" hidden>
+  <label>Lager beim Buchen
+    <select id="lagerDef"><option value="">nicht ändern</option></select>
+  </label>
+</section>
 <section id="modes"></section>
 <section id="cam">
   <video id="video" playsinline muted></video>
@@ -28,7 +33,7 @@
 </section>
 <section id="result" hidden>
   <img id="rimg" alt="">
-  <div class="rtxt"><div id="rname"></div><div id="rsub"></div><div id="rcnt"></div></div>
+  <div class="rtxt"><div id="rname"></div><div id="rsub"></div><div id="rcnt"></div><label id="rlagerwrap" hidden>Lager <select id="rlager"></select></label></div>
   <button id="btnUndo">↩︎ Rückgängig</button>
 </section>
 <section id="listbar">
