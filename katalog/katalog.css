@@ -52,3 +52,7 @@ main.liste{display:flex;flex-direction:column;gap:0;padding:0 0 12px;background:
 #empty{text-align:center;color:var(--muted);padding:40px 14px}
 footer{padding:16px 14px 32px;font-size:12px;color:var(--muted);max-width:720px}
 footer p{margin:0}
+.nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+footer a{color:var(--red)}
+.badge.gone{background:#f8e8e8;border-color:#e8c0c0;color:#8a1f1f}
+.card.gone img{opacity:.75}

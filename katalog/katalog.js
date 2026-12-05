@@ -10,6 +10,7 @@
     for (const [nr, v] of Object.entries(raw)) {
       if (nr.startsWith("_")) { if (nr === "_stand") stand = v; continue; }
       if (!Array.isArray(v) || v.length < 4) continue;
+      if (v.length > 13 || /nicht mehr im Shop/i.test(v[9] || "")) continue;   // Archiv: siehe archiv.html
       items.push({
         nr, name: v[0] || "", cur: v[1], typ: v[12] || "", img: v[3] || "",
         nick: v[4] || "", kat: v[5] || "", reg: v.length > 6 ? v[6] : null,
