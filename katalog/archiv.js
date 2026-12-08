@@ -2,7 +2,6 @@
   const $ = id => document.getElementById(id);
   const eur = n => (n == null || n === "") ? "–" : Number(n).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const dkey = d => { const m = String(d).match(/^(\d\d)\.(\d\d)\.(\d{4})$/); return m ? m[3] + m[2] + m[1] : "0"; };
   let items = [];
 
   function card(it) {
@@ -35,7 +34,11 @@
         if (!Array.isArray(v) || v.length < 14) continue;
         items.push({ nr, name: v[0] || "", cur: v[1], img: v[3] || "", kat: v[5] || "", since: v[13] });
       }
-      items.sort((a, b) => dkey(b.since).localeCompare(dkey(a.since)) || a.name.localeCompare(b.name, "de"));
+      const p = it => { const x = it.cur == null || it.cur === "" ? NaN : Number(it.cur); return isNaN(x) || x <= 0 ? null : x; };
+      // Standard (seit 08.12.2026): Preis absteigend; Artikel ohne Preis ans Ende.
+      items.sort((a, b) => { const pa = p(a), pb = p(b);
+        if (pa == null || pb == null) return pa == null && pb == null ? a.name.localeCompare(b.name, "de") : (pa == null ? 1 : -1);
+        return (pb - pa) || a.name.localeCompare(b.name, "de"); });
       render();
     })
     .catch(() => { $("empty").hidden = false; $("empty").textContent = "Archivdaten konnten nicht geladen werden."; });

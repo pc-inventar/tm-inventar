@@ -25,7 +25,7 @@
     return m ? `${m[3]}.${m[2]}.${m[1]}` : s;
   }
 
-  const state = { view: "karten", sort: "name", dir: 1, q: "", kat: "", typ: "", angebot: false, items: [] };
+  const state = { view: "karten", sort: "preis", dir: -1, q: "", kat: "", typ: "", angebot: false, items: [] };
 
   function filtered() {
     const q = state.q.trim().toLowerCase();
@@ -39,10 +39,17 @@
       }
       return true;
     });
+    // Preis: aktueller Verkaufspreis (Angebotspreis, wenn der Shop einen anbietet); ohne Preis immer ans Ende.
+    function priceCmp(a, b) {
+      const pa = a.cur == null || a.cur === "" ? null : Number(a.cur), pb = b.cur == null || b.cur === "" ? null : Number(b.cur);
+      const na = pa == null || isNaN(pa) || pa <= 0, nb = pb == null || isNaN(pb) || pb <= 0;
+      if (na || nb) return na && nb ? 0 : (na ? -state.dir : state.dir);
+      return pa - pb;
+    }
     const cmp = {
       name: (a, b) => a.name.localeCompare(b.name, "de", { sensitivity: "base" }),
       nr: (a, b) => String(a.nr).localeCompare(String(b.nr), "de", { numeric: true, sensitivity: "base" }),
-      preis: (a, b) => (a.cur ?? 1e12) - (b.cur ?? 1e12)
+      preis: priceCmp
     }[state.sort];
     list.sort((a, b) => state.dir * cmp(a, b) || a.nr.localeCompare(b.nr, "de", { numeric: true }));
     return list;
@@ -94,6 +101,8 @@
     $("count").textContent = list.length === state.items.length
       ? `${list.length} Artikel`
       : `${list.length} von ${state.items.length} Artikeln`;
+    for (const o of $("sort").options || []) o.textContent = o.value === "preis" ? (state.dir > 0 ? "Preis aufsteigend" : "Preis absteigend") : (o.value === "name" ? "Name" : o.value === "nr" ? "Artikelnummer" : o.textContent);
+    $("sort").value = state.sort;
     $("dir").textContent = state.sort === "preis" ? (state.dir > 0 ? "niedrig–hoch" : "hoch–niedrig") : (state.dir > 0 ? "A–Z" : "Z–A");
     $("vKarten").className = state.view === "karten" ? "on" : "";
     $("vListe").className = state.view === "liste" ? "on" : "";
@@ -107,7 +116,8 @@
   $("kat").addEventListener("change", () => { state.kat = $("kat").value; render(); });
   $("typ").addEventListener("change", () => { state.typ = $("typ").value; render(); });
   $("angebot").addEventListener("change", () => { state.angebot = $("angebot").checked; render(); });
-  $("sort").addEventListener("change", () => { state.sort = $("sort").value; render(); });
+  // Sortierfeld wechseln: übliche Richtung (Preis: absteigend, Name/Artikelnummer: A–Z); der Knopf daneben kehrt um.
+  $("sort").addEventListener("change", () => { state.sort = $("sort").value; state.dir = state.sort === "preis" ? -1 : 1; render(); });
   $("dir").addEventListener("click", () => { state.dir *= -1; render(); });
   $("vKarten").addEventListener("click", () => { state.view = "karten"; render(); });
   $("vListe").addEventListener("click", () => { state.view = "liste"; render(); });
