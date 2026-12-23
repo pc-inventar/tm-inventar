@@ -56,3 +56,8 @@ footer p{margin:0}
 footer a{color:var(--red)}
 .badge.gone{background:#f8e8e8;border-color:#e8c0c0;color:#8a1f1f}
 .card.gone img{opacity:.75}
+.desc{font-size:13.5px;color:#333;line-height:1.45}
+.tip{font-size:13.5px;color:#1f4d3a;background:#eef6f1;border-left:3px solid var(--red);border-radius:8px;padding:7px 9px;line-height:1.45}
+.price .unit{font-size:13px;font-weight:500;color:var(--muted)}
+.row.has-desc .desc,.row.has-desc .tip{margin-top:5px}
+.row.has-desc .shop{padding:4px 0 0}

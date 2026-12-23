@@ -7,6 +7,9 @@
   function parse(raw) {
     const items = [];
     let stand = "";
+    // Beschreibungen/Tipps/Linktexte (seit 23.12.2026) stehen unter dem Schlüssel "_info" {Artikelnummer: {...}},
+    // nicht als weiteres Array-Element (mehr als 13 Elemente = Archiv).
+    const info = (raw && raw._info && typeof raw._info === "object") ? raw._info : {};
     for (const [nr, v] of Object.entries(raw)) {
       if (nr.startsWith("_")) { if (nr === "_stand") stand = v; continue; }
       if (!Array.isArray(v) || v.length < 4) continue;
@@ -14,7 +17,8 @@
       items.push({
         nr, name: v[0] || "", cur: v[1], typ: v[12] || "", img: v[3] || "",
         nick: v[4] || "", kat: v[5] || "", reg: v.length > 6 ? v[6] : null,
-        low: v.length > 7 ? v[7] : null, bis: v[8] || "", av: v[9] || "", url: v[10] || ""
+        low: v.length > 7 ? v[7] : null, bis: v[8] || "", av: v[9] || "", url: v[10] || "",
+        info: (info[nr] && typeof info[nr] === "object") ? info[nr] : null
       });
     }
     return { items, stand };
@@ -34,7 +38,7 @@
       if (state.typ && !it.typ.split(/,\s*/).includes(state.typ)) return false;
       if (state.angebot && !sale(it)) return false;
       if (q) {
-        const hay = (it.name + " " + it.nr + " " + it.nick + " " + it.kat).toLowerCase();
+        const hay = (it.name + " " + it.nr + " " + it.nick + " " + it.kat + (it.info ? " " + (it.info.desc || "") + " " + (it.info.tip || "") : "")).toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -56,6 +60,8 @@
   }
 
   function priceHtml(it) {
+    if (it.info && it.info.price) return esc(it.info.price);   // z. B. „kostenlos“
+    if (it.info && it.info.unit && it.cur != null && it.cur !== "") return `${esc(eur(it.cur))} <span class="unit">${esc(it.info.unit)}</span>`;
     if (sale(it)) return `<span class="sale">${esc(eur(it.cur))}</span><s>${esc(eur(it.reg))}</s>`;
     return esc(eur(it.cur));
   }
@@ -74,7 +80,12 @@
   }
   function nickHtml(it) { return it.nick ? ` <span class="nick">${esc(it.nick)}</span>` : ""; }
   // Angebots-Pakete (kein Shop-Artikel) verlinken auf die öffentliche Angebotsseite.
-  const linkText = it => /\/c\/home\//.test(it.url) ? "Zum Angebot" : "Zum Shop";
+  const linkText = it => (it.info && it.info.link) ? it.info.link : (/\/c\/home\//.test(it.url) ? "Zum Angebot" : "Zum Shop");
+  function descHtml(it) {
+    if (!it.info) return "";
+    return (it.info.desc ? `<div class="desc">${esc(it.info.desc)}</div>` : "") +
+           (it.info.tip ? `<div class="tip">${esc(it.info.tip)}</div>` : "");
+  }
   function shop(it) { return it.url ? `<a class="shop" href="${esc(it.url)}" target="_blank" rel="noopener">${linkText(it)}</a>` : ""; }
 
   function card(it) {
@@ -85,14 +96,23 @@
       ${badges(it)}
       <div class="price">${priceHtml(it)}</div>
       ${offerHtml(it)}
+      ${descHtml(it)}
       ${shop(it)}
     </article>`;
   }
   function row(it) {
     const inner = `${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" width="64" height="64">` : `<div></div>`}
       <div><div class="name">${esc(it.name)}${nickHtml(it)}</div>
-      <div class="meta">${esc(it.nr)}${it.kat ? " · " + esc(it.kat) : ""}${sale(it) ? " · im Angebot" : ""}${/ausverkauft|nicht verfügbar/i.test(it.av) ? " · " + esc(it.av) : ""}</div></div>
+      <div class="meta">${esc(it.nr)}${it.kat ? " · " + esc(it.kat) : ""}${sale(it) ? " · im Angebot" : ""}${/ausverkauft|nicht verfügbar/i.test(it.av) ? " · " + esc(it.av) : ""}</div>
+      ${descHtml(it)}</div>
       <div class="price">${priceHtml(it)}</div>`;
+    // Zeilen mit Beschreibung: kein umschließender Link, damit der Text markierbar bleibt; eigener Link darunter.
+    if (it.info) {
+      const link = it.url ? `<a class="shop" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(linkText(it))}</a>` : "";
+      const cut = inner.lastIndexOf('<div class="price">');
+      const mid = inner.slice(0, cut);   // Bild + mittlere Spalte (endet mit "</div>")
+      return `<div class="row has-desc">${mid.slice(0, mid.lastIndexOf("</div>"))}${link}</div>${inner.slice(cut)}</div>`;
+    }
     return it.url
       ? `<a class="row" href="${esc(it.url)}" target="_blank" rel="noopener">${inner}</a>`
       : `<div class="row">${inner}</div>`;
