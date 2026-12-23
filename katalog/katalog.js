@@ -3,6 +3,9 @@
   const eur = n => (n == null || n === "") ? "–" : Number(n).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const sale = it => it.reg != null && it.cur != null && it.reg > it.cur + 0.001;
+  // Aktuelles Angebots-Paket (kein Shop-Artikel, z. B. Thermomix® TM7 X-Mas-Paket): Verfügbarkeit "Angebot (nicht im Online-Shop)".
+  // Zählt im Filter "Nur im Angebot" mit; beendete Pakete ("Angebot beendet") stehen im Archiv und erscheinen hier nicht.
+  const offerPkg = it => /^Angebot \(nicht im Online-Shop\)$/i.test(String(it.av || "").trim());
 
   function parse(raw) {
     const items = [];
@@ -36,7 +39,7 @@
     let list = state.items.filter(it => {
       if (state.kat && it.kat !== state.kat) return false;
       if (state.typ && !it.typ.split(/,\s*/).includes(state.typ)) return false;
-      if (state.angebot && !sale(it)) return false;
+      if (state.angebot && !(sale(it) || offerPkg(it))) return false;
       if (q) {
         const hay = (it.name + " " + it.nr + " " + it.nick + " " + it.kat + (it.info ? " " + (it.info.desc || "") + " " + (it.info.tip || "") : "")).toLowerCase();
         if (!hay.includes(q)) return false;
