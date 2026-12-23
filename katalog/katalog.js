@@ -10,7 +10,7 @@
     for (const [nr, v] of Object.entries(raw)) {
       if (nr.startsWith("_")) { if (nr === "_stand") stand = v; continue; }
       if (!Array.isArray(v) || v.length < 4) continue;
-      if (v.length > 13 || /nicht mehr im Shop/i.test(v[9] || "")) continue;   // Archiv: siehe archiv.html
+      if (v.length > 13 || /nicht mehr im Shop|Angebot beendet/i.test(v[9] || "")) continue;   // Archiv: siehe archiv.html
       items.push({
         nr, name: v[0] || "", cur: v[1], typ: v[12] || "", img: v[3] || "",
         nick: v[4] || "", kat: v[5] || "", reg: v.length > 6 ? v[6] : null,
@@ -60,7 +60,7 @@
     return esc(eur(it.cur));
   }
   function offerHtml(it) {
-    if (it.low == null || it.low === "") return "";
+    if (it.low == null || it.low === "") return it.bis ? `<div class="offer">Angebot gültig bis ${esc(it.bis)}</div>` : "";
     const bis = it.bis ? ` · gültig bis ${esc(it.bis)}` : "";
     return `<div class="offer">Niedrigster bekannter Angebotspreis ${esc(eur(it.low))}${bis}</div>`;
   }
@@ -73,7 +73,9 @@
     return `<div class="badges">${out.join("")}</div>`;
   }
   function nickHtml(it) { return it.nick ? ` <span class="nick">${esc(it.nick)}</span>` : ""; }
-  function shop(it) { return it.url ? `<a class="shop" href="${esc(it.url)}" target="_blank" rel="noopener">Zum Shop</a>` : ""; }
+  // Angebots-Pakete (kein Shop-Artikel) verlinken auf die öffentliche Angebotsseite.
+  const linkText = it => /\/c\/home\//.test(it.url) ? "Zum Angebot" : "Zum Shop";
+  function shop(it) { return it.url ? `<a class="shop" href="${esc(it.url)}" target="_blank" rel="noopener">${linkText(it)}</a>` : ""; }
 
   function card(it) {
     return `<article class="card">

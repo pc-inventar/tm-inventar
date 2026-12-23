@@ -9,9 +9,9 @@
       ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" width="240" height="240">` : `<div style="aspect-ratio:1;background:#f0f0f0;border-radius:10px"></div>`}
       <div class="name">${esc(it.name)}</div>
       <div class="meta">${esc(it.nr)}${it.kat ? " · " + esc(it.kat) : ""}</div>
-      <div class="badges"><span class="badge gone">nicht mehr im Shop seit ${esc(it.since)}</span></div>
+      <div class="badges"><span class="badge gone">${it.ended ? "Angebot beendet seit" : "nicht mehr im Shop seit"} ${esc(it.since)}</span></div>
       <div class="price">${esc(eur(it.cur))}</div>
-      <div class="meta">zuletzt bekannter Shop-Preis</div>
+      <div class="meta">${it.ended ? "zuletzt bekannter Angebotspreis" : "zuletzt bekannter Shop-Preis"}</div>
     </article>`;
   }
 
@@ -32,7 +32,7 @@
       for (const [nr, v] of Object.entries(raw)) {
         if (nr.startsWith("_")) { if (nr === "_stand" && v) { const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); $("stand").textContent = "Stand " + (m ? `${m[3]}.${m[2]}.${m[1]}` : v) + " · Artikel, die nicht mehr im Shop sind"; } continue; }
         if (!Array.isArray(v) || v.length < 14) continue;
-        items.push({ nr, name: v[0] || "", cur: v[1], img: v[3] || "", kat: v[5] || "", since: v[13] });
+        items.push({ nr, name: v[0] || "", cur: v[1], img: v[3] || "", kat: v[5] || "", since: v[13], ended: /Angebot beendet/i.test(v[9] || "") });
       }
       const p = it => { const x = it.cur == null || it.cur === "" ? NaN : Number(it.cur); return isNaN(x) || x <= 0 ? null : x; };
       // Standard (seit 08.12.2026): Preis absteigend; Artikel ohne Preis ans Ende.
